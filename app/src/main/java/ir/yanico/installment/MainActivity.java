@@ -1,0 +1,348 @@
+package ir.yanico.installment;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.text.InputType;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
+import java.io.OutputStream;
+import java.util.Locale;
+import java.text.DecimalFormat;
+
+public class MainActivity extends Activity {
+    private final int navy = Color.rgb(16,29,58);
+    private final int teal = Color.rgb(17,184,176);
+    private final int ink = Color.rgb(34,48,75);
+    private final int muted = Color.rgb(112,126,150);
+    private EditText amountInput, rateInput;
+    private Spinner countSpinner, methodSpinner;
+    private LinearLayout resultArea;
+    private final DecimalFormat fmt = new DecimalFormat("#,##0.##");
+    private boolean updating = false;
+    private static final int SAVE_IMAGE = 71, SAVE_PDF = 72;
+    private Bitmap pendingBitmap;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(navy);
+        getWindow().setNavigationBarColor(navy);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(18), dp(18), dp(18), dp(28));
+        page.setBackgroundColor(Color.rgb(243,246,251));
+        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        scroll.addView(page);
+        setContentView(scroll);
+
+        TextView brand = text("YANICO", 13, teal, true);
+        brand.setLetterSpacing(0.18f);
+        page.addView(brand);
+        TextView title = text("محاسبه اقساط", 26, navy, true);
+        title.setPadding(0, dp(4), 0, dp(3));
+        page.addView(title);
+        page.addView(text("محاسبه‌گر سود پلکانی و اقساط مساوی", 13, muted, false));
+
+        LinearLayout form = card();
+        LinearLayout.LayoutParams cp = params(-1, -2);
+        cp.topMargin = dp(20);
+        page.addView(form, cp);
+
+        form.addView(label("مبلغ کل (تومان)"));
+        amountInput = edit("مثلاً ۹۰,۰۰۰,۰۰۰", InputType.TYPE_CLASS_NUMBER);
+        form.addView(amountInput, params(-1, 54));
+
+        form.addView(label("تعداد اقساط"));
+        String[] counts = new String[15];
+        for (int i=0;i<15;i++) counts[i] = persian(String.valueOf(i+1)) + " قسط";
+        countSpinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, counts);
+        countSpinner.setAdapter(adapter);
+        countSpinner.setSelection(5);
+        styleSpinner(countSpinner);
+        form.addView(countSpinner, params(-1, 50));
+
+        form.addView(label("درصد سود پایه ماهانه"));
+        rateInput = edit("۶٫۵", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        rateInput.setText("۶٫۵");
+        form.addView(rateInput, params(-1, 54));
+
+        form.addView(label("روش محاسبه"));
+        methodSpinner = new Spinner(this);
+        String[] methods = {"سود پلکانی روی سهم اصل هر قسط", "سود پلکانی روی مانده بدهی"};
+        methodSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, methods));
+        styleSpinner(methodSpinner);
+        form.addView(methodSpinner, params(-1, 50));
+
+        TextView hint = text("در روش اول، درصد هر ماه برابر شماره قسط × درصد پایه است. در روش دوم، سود روی مانده بدهی محاسبه می‌شود.", 11, muted, false);
+        hint.setPadding(0, dp(8), 0, 0);
+        form.addView(hint);
+
+        TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
+        calculate.setGravity(Gravity.CENTER);
+        calculate.setBackground(round(teal, 14));
+        calculate.setPadding(0, dp(15), 0, dp(15));
+        LinearLayout.LayoutParams bp = params(-1, -2);
+        bp.topMargin = dp(16);
+        form.addView(calculate, bp);
+        calculate.setOnClickListener(v -> calculate());
+
+        resultArea = new LinearLayout(this);
+        resultArea.setOrientation(LinearLayout.VERTICAL);
+        page.addView(resultArea, params(-1, -2));
+
+        TextView footer = text("YANICO  •  محاسبه آفلاین اقساط", 11, muted, false);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp = params(-1, -2);
+        fp.topMargin = dp(24);
+        page.addView(footer, fp);
+
+        amountInput.addTextChangedListener(groupingWatcher(amountInput, false));
+        rateInput.addTextChangedListener(groupingWatcher(rateInput, true));
+        countSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+        });
+        methodSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
+            public void onNothingSelected(android.widget.AdapterView<?> p) {}
+        });
+        amountInput.setText("۹۰,۰۰۰,۰۰۰");
+        calculate();
+    }
+
+    private void calculate() {
+        if (resultArea == null || amountInput == null) return;
+        resultArea.removeAllViews();
+        double principal;
+        double rate;
+        try {
+            principal = Double.parseDouble(normalize(amountInput.getText().toString()).replace(",", "").trim());
+            rate = Double.parseDouble(normalize(rateInput.getText().toString()).trim());
+        } catch (Exception ex) { return; }
+        int n = countSpinner.getSelectedItemPosition() + 1;
+        if (principal <= 0 || rate < 0 || n < 1) return;
+
+        double principalPart = principal / n;
+        double totalInterest = 0;
+        double[] interests = new double[n];
+        double[] principalParts = new double[n];
+        boolean balanceMethod = methodSpinner.getSelectedItemPosition() == 1;
+        double remaining = principal;
+
+        for (int i=0;i<n;i++) {
+            principalParts[i] = principalPart;
+            double monthRate = rate * (i+1) / 100.0;
+            if (balanceMethod) {
+                interests[i] = remaining * monthRate;
+            } else {
+                interests[i] = principalPart * monthRate;
+            }
+            totalInterest += interests[i];
+            remaining -= principalPart;
+        }
+        double total = principal + totalInterest;
+        double installment = total / n;
+
+        LinearLayout summary = card();
+        LinearLayout.LayoutParams sp = params(-1,-2);
+        sp.topMargin = dp(18);
+        resultArea.addView(summary, sp);
+        summary.addView(text("خلاصه محاسبه", 17, navy, true));
+        addSummary(summary, "مبلغ اصل", money(principal));
+        addSummary(summary, "مجموع سود", money(totalInterest));
+        addSummary(summary, "مبلغ کل با سود", money(total));
+        TextView monthly = text("مبلغ هر قسط مساوی", 13, muted, true);
+        monthly.setPadding(0, dp(12), 0, dp(3));
+        summary.addView(monthly);
+        TextView monthlyValue = text(money(installment) + " تومان", 23, teal, true);
+        summary.addView(monthlyValue);
+
+        LinearLayout tableCard = card();
+        LinearLayout.LayoutParams tp = params(-1,-2);
+        tp.topMargin = dp(14);
+        resultArea.addView(tableCard,tp);
+        tableCard.addView(text("جدول جزئیات اقساط",17,navy,true));
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setPadding(0,dp(12),0,dp(8));
+        String[] heads = {"قسط","اصل","درصد","سود","اصل + سود"};
+        for(String h:heads) {
+            TextView t = text(h,12,muted,true);
+            t.setGravity(Gravity.CENTER);
+            header.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        tableCard.addView(header);
+        for(int i=0;i<n;i++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0,dp(14),0,dp(14));
+            if(i%2==0) row.setBackground(round(Color.rgb(244,247,251),8));
+            String[] vals = {String.valueOf(i+1), money(principalParts[i]), persian(fmt.format(rate*(i+1)))+"٪", money(interests[i]), money(principalParts[i]+interests[i])};
+            for(String val:vals) {
+                TextView t = text(val,12,ink,false);
+                t.setGravity(Gravity.CENTER);
+                row.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+            }
+            tableCard.addView(row);
+        }
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0,dp(16),0,0);
+        tableCard.addView(actions);
+        TextView imageBtn = text("ذخیره تصویر",15,Color.WHITE,true);
+        imageBtn.setGravity(Gravity.CENTER);
+        imageBtn.setBackground(round(navy,12));
+        TextView pdfBtn = text("ذخیره PDF",15,Color.WHITE,true);
+        pdfBtn.setGravity(Gravity.CENTER);
+        pdfBtn.setBackground(round(teal,12));
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0,dp(52),1);
+        actionParams.setMargins(dp(4),0,dp(4),0);
+        actions.addView(imageBtn,actionParams);
+        actions.addView(pdfBtn,actionParams);
+        imageBtn.setOnClickListener(v -> saveReport(SAVE_IMAGE));
+        pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
+    }
+
+    private void addSummary(LinearLayout box, String name, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0,dp(10),0,dp(4));
+        TextView a = text(name,13,muted,false);
+        TextView b = text(value + " تومان",13,ink,true);
+        b.setGravity(Gravity.RIGHT);
+        row.addView(a,new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+        box.addView(row);
+    }
+
+
+    private TextWatcher groupingWatcher(EditText field, boolean decimal) {
+        return new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
+            public void onTextChanged(CharSequence s,int st,int before,int count) {}
+            public void afterTextChanged(Editable e) {
+                if (updating) return;
+                updating = true;
+                String raw = normalize(e.toString()).replace(",", "");
+                String out;
+                if (decimal) {
+                    int dot = raw.indexOf('.');
+                    String whole = dot >= 0 ? raw.substring(0,dot) : raw;
+                    String fraction = dot >= 0 ? raw.substring(dot+1).replace(".","") : "";
+                    out = groupDigits(whole) + (dot >= 0 ? "." + fraction : "");
+                } else out = groupDigits(raw.replaceAll("[^0-9]",""));
+                out = persian(out);
+                field.setText(out);
+                field.setSelection(out.length());
+                updating = false;
+                calculate();
+            }
+        };
+    }
+    private String groupDigits(String value) {
+        if (value.length()==0) return "";
+        try { return new DecimalFormat("#,##0", java.text.DecimalFormatSymbols.getInstance(Locale.US)).format(Long.parseLong(value)); }
+        catch (Exception ex) { return value; }
+    }
+    private String persian(String value) {
+        return value.replace('0','۰').replace('1','۱').replace('2','۲').replace('3','۳').replace('4','۴')
+            .replace('5','۵').replace('6','۶').replace('7','۷').replace('8','۸').replace('9','۹')
+            .replace('.', '٫').replace(',', '٬');
+    }
+    private void saveReport(int type) {
+        try {
+            if (resultArea.getWidth()==0 || resultArea.getHeight()==0) return;
+            pendingBitmap = Bitmap.createBitmap(resultArea.getWidth(), resultArea.getHeight()+dp(100), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(pendingBitmap);
+            canvas.drawColor(Color.WHITE);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(navy); paint.setTextSize(dp(22)); paint.setTypeface(Typeface.DEFAULT_BOLD);
+            canvas.drawText("YANICO | یانیکو",dp(18),dp(38),paint);
+            paint.setTextSize(dp(15)); paint.setColor(muted);
+            canvas.drawText("گزارش محاسبه اقساط",dp(18),dp(70),paint);
+            canvas.save(); canvas.translate(0,dp(90)); resultArea.draw(canvas); canvas.restore();
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(type==SAVE_IMAGE ? "image/png" : "application/pdf");
+            intent.putExtra(Intent.EXTRA_TITLE,type==SAVE_IMAGE ? "Yanico-Installment.png" : "Yanico-Installment.pdf");
+            startActivityForResult(intent,type);
+        } catch(Exception ex) { Toast.makeText(this,"آماده‌سازی گزارش ناموفق بود",Toast.LENGTH_LONG).show(); }
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(resultCode!=RESULT_OK || data==null || data.getData()==null || pendingBitmap==null) return;
+        try (OutputStream out=getContentResolver().openOutputStream(data.getData())) {
+            if(requestCode==SAVE_IMAGE) pendingBitmap.compress(Bitmap.CompressFormat.PNG,100,out);
+            else if(requestCode==SAVE_PDF) {
+                int width=595, height=Math.max(842,(int)(width*(double)pendingBitmap.getHeight()/pendingBitmap.getWidth()));
+                PdfDocument pdf=new PdfDocument();
+                PdfDocument.Page page=pdf.startPage(new PdfDocument.PageInfo.Builder(width,height,1).create());
+                page.getCanvas().drawBitmap(pendingBitmap,null,new Rect(0,0,width,height),new Paint(Paint.ANTI_ALIAS_FLAG));
+                pdf.finishPage(page); pdf.writeTo(out); pdf.close();
+            }
+            Toast.makeText(this,"گزارش ذخیره شد",Toast.LENGTH_LONG).show();
+        } catch(Exception ex) { Toast.makeText(this,"ذخیره گزارش انجام نشد",Toast.LENGTH_LONG).show(); }
+        finally { pendingBitmap.recycle(); pendingBitmap=null; }
+    }
+
+    private String normalize(String s) {
+        return s.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3').replace('۴','4')
+                .replace('۵','5').replace('۶','6').replace('۷','7').replace('۸','8').replace('۹','9')
+                .replace('٫','.').replace('٬',',').replace(" ","");
+    }
+    private String money(double v) { return persian(fmt.format(Math.round(v))); }
+    private EditText edit(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setSingleLine(true); e.setTextSize(16); e.setTextColor(ink);
+        e.setHint(hint); e.setInputType(type); e.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        e.setPadding(dp(12),0,dp(12),0); e.setBackground(round(Color.rgb(247,249,252),10));
+        return e;
+    }
+    private void styleSpinner(Spinner s) {
+        s.setBackground(round(Color.rgb(247,249,252),10));
+        s.setPadding(dp(8),0,dp(8),0);
+    }
+    private TextView label(String s) {
+        TextView t = text(s,13,ink,true);
+        t.setPadding(0,dp(15),0,dp(7));
+        return t;
+    }
+    private TextView text(String s,int size,int color,boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        if(bold) t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setGravity(Gravity.RIGHT);
+        t.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        return t;
+    }
+    private LinearLayout card() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(16),dp(16),dp(16),dp(16));
+        l.setBackground(round(Color.WHITE,16));
+        return l;
+    }
+    private GradientDrawable round(int color,int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+    }
+    private LinearLayout.LayoutParams params(int w,int h) { return new LinearLayout.LayoutParams(w,h); }
+    private int dp(int v) { return (int)(v*getResources().getDisplayMetrics().density+0.5f); }
+}
