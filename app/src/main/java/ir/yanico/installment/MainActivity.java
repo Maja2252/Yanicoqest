@@ -210,9 +210,9 @@ public class MainActivity extends Activity {
         sp.topMargin = dp(18);
         resultArea.addView(summaryArea, sp);
         summaryArea.addView(text("خلاصه محاسبه", 17, navy, true));
-        addSummary(summary, "مبلغ اصل", money(principal));
-        addSummary(summary, "مجموع سود", money(totalInterest));
-        addSummary(summary, "مبلغ کل با سود", money(total));
+        addSummary(summaryArea, "مبلغ اصل", money(principal));
+        addSummary(summaryArea, "مجموع سود", money(totalInterest));
+        addSummary(summaryArea, "مبلغ کل با سود", money(total));
         TextView monthly = text("مبلغ هر قسط مساوی", 13, muted, true);
         monthly.setPadding(0, dp(12), 0, dp(3));
         summaryArea.addView(monthly);
