@@ -1,4 +1,4 @@
-name: Build Yanico v1.1 (retry)
+name: Build Yanico v1.2
 
 on:
   workflow_dispatch:
@@ -7,177 +7,16 @@ on:
       - feature/yanico-v1.1
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           ref: feature/yanico-v1.1
-          fetch-depth: 0
-
-      - name: Download exported source
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh run download 51315040811 -R Maja2252/Yanicoqest -n Yanico-Project-Source -D source
-
-      - name: Upgrade app to v1.1
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("source/app/src/main/java/ir/yanico/installment/MainActivity.java")
-          s = p.read_text(encoding="utf-8")
-          def replace_once(old, new, label):
-              global s
-              if old not in s:
-                  raise SystemExit("Patch anchor not found: " + label)
-              s = s.replace(old, new, 1)
-          replace_once("import android.text.InputType;", """import android.text.InputType;
-          import android.content.Intent;
-          import android.graphics.Bitmap;
-          import android.graphics.Canvas;
-          import android.graphics.Paint;
-          import android.graphics.Rect;
-          import android.graphics.pdf.PdfDocument;
-          import android.net.Uri;
-          import java.io.OutputStream;
-          import java.util.Locale;""", "imports")
-          replace_once("private boolean updating = false;", """private boolean updating = false;
-              private static final int SAVE_IMAGE = 71, SAVE_PDF = 72;
-              private Bitmap pendingBitmap;""", "export fields")
-          replace_once('for (int i=0;i<15;i++) counts[i] = String.valueOf(i+1);', 'for (int i=0;i<15;i++) counts[i] = persian(String.valueOf(i+1)) + " قسط";', "Persian count list")
-          replace_once('rateInput.setText("6.5");', 'rateInput.setText("۶٫۵");', "Persian rate")
-          start = s.index("        TextWatcher watcher = new TextWatcher() {")
-          end = s.index('        calculate();', s.index('        amountInput.setText("90000000");', start)) + len('        calculate();')
-          replacement = """        amountInput.addTextChangedListener(groupingWatcher(amountInput, false));
-                  rateInput.addTextChangedListener(groupingWatcher(rateInput, true));
-                  countSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-                      public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
-                      public void onNothingSelected(android.widget.AdapterView<?> p) {}
-                  });
-                  methodSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-                      public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
-                      public void onNothingSelected(android.widget.AdapterView<?> p) {}
-                  });
-                  amountInput.setText("۹۰,۰۰۰,۰۰۰");
-                  calculate();"""
-          s = s[:start] + replacement + s[end:]
-          replace_once('fmt.format(rate*(i+1))+"٪"', 'persian(fmt.format(rate*(i+1)))+"٪"', "Persian rate output")
-          replace_once('TextView t = text(h,10,muted,true);', 'TextView t = text(h,12,muted,true);', "larger table header")
-          replace_once('row.setPadding(0,dp(10),0,dp(10));', 'row.setPadding(0,dp(14),0,dp(14));', "larger table rows")
-          replace_once('TextView t = text(val,9,ink,false);', 'TextView t = text(val,12,ink,false);', "larger table text")
-          replace_once("""            tableCard.addView(row);
-                  }
-              }
-          """, """            tableCard.addView(row);
-                  }
-                  LinearLayout actions = new LinearLayout(this);
-                  actions.setOrientation(LinearLayout.HORIZONTAL);
-                  actions.setPadding(0,dp(16),0,0);
-                  tableCard.addView(actions);
-                  TextView imageBtn = text("ذخیره تصویر",15,Color.WHITE,true);
-                  imageBtn.setGravity(Gravity.CENTER);
-                  imageBtn.setBackground(round(navy,12));
-                  TextView pdfBtn = text("ذخیره PDF",15,Color.WHITE,true);
-                  pdfBtn.setGravity(Gravity.CENTER);
-                  pdfBtn.setBackground(round(teal,12));
-                  LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0,dp(52),1);
-                  actionParams.setMargins(dp(4),0,dp(4),0);
-                  actions.addView(imageBtn,actionParams);
-                  actions.addView(pdfBtn,actionParams);
-                  imageBtn.setOnClickListener(v -> saveReport(SAVE_IMAGE));
-                  pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
-              }
-          """, "report buttons")
-          helper = r'''
-              private TextWatcher groupingWatcher(EditText field, boolean decimal) {
-                  return new TextWatcher() {
-                      public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
-                      public void onTextChanged(CharSequence s,int st,int before,int count) {}
-                      public void afterTextChanged(Editable e) {
-                          if (updating) return;
-                          updating = true;
-                          String raw = normalize(e.toString()).replace(",", "");
-                          String out;
-                          if (decimal) {
-                              int dot = raw.indexOf('.');
-                              String whole = dot >= 0 ? raw.substring(0,dot) : raw;
-                              String fraction = dot >= 0 ? raw.substring(dot+1).replace(".","") : "";
-                              out = groupDigits(whole) + (dot >= 0 ? "." + fraction : "");
-                          } else out = groupDigits(raw.replaceAll("[^0-9]",""));
-                          out = persian(out);
-                          field.setText(out);
-                          field.setSelection(out.length());
-                          updating = false;
-                          calculate();
-                      }
-                  };
-              }
-              private String groupDigits(String value) {
-                  if (value.length()==0) return "";
-                  try { return new DecimalFormat("#,##0", java.text.DecimalFormatSymbols.getInstance(Locale.US)).format(Long.parseLong(value)); }
-                  catch (Exception ex) { return value; }
-              }
-              private String persian(String value) {
-                  return value.replace('0','۰').replace('1','۱').replace('2','۲').replace('3','۳').replace('4','۴')
-                      .replace('5','۵').replace('6','۶').replace('7','۷').replace('8','۸').replace('9','۹')
-                      .replace('.', '٫').replace(',', '٬');
-              }
-              private void saveReport(int type) {
-                  try {
-                      if (resultArea.getWidth()==0 || resultArea.getHeight()==0) return;
-                      pendingBitmap = Bitmap.createBitmap(resultArea.getWidth(), resultArea.getHeight()+dp(100), Bitmap.Config.ARGB_8888);
-                      Canvas canvas = new Canvas(pendingBitmap);
-                      canvas.drawColor(Color.WHITE);
-                      Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                      paint.setColor(navy); paint.setTextSize(dp(22)); paint.setTypeface(Typeface.DEFAULT_BOLD);
-                      canvas.drawText("YANICO | یانیکو",dp(18),dp(38),paint);
-                      paint.setTextSize(dp(15)); paint.setColor(muted);
-                      canvas.drawText("گزارش محاسبه اقساط",dp(18),dp(70),paint);
-                      canvas.save(); canvas.translate(0,dp(90)); resultArea.draw(canvas); canvas.restore();
-                      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                      intent.addCategory(Intent.CATEGORY_OPENABLE);
-                      intent.setType(type==SAVE_IMAGE ? "image/png" : "application/pdf");
-                      intent.putExtra(Intent.EXTRA_TITLE,type==SAVE_IMAGE ? "Yanico-Installment.png" : "Yanico-Installment.pdf");
-                      startActivityForResult(intent,type);
-                  } catch(Exception ex) { Toast.makeText(this,"آماده‌سازی گزارش ناموفق بود",Toast.LENGTH_LONG).show(); }
-              }
-              @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
-                  super.onActivityResult(requestCode,resultCode,data);
-                  if(resultCode!=RESULT_OK || data==null || data.getData()==null || pendingBitmap==null) return;
-                  try (OutputStream out=getContentResolver().openOutputStream(data.getData())) {
-                      if(requestCode==SAVE_IMAGE) pendingBitmap.compress(Bitmap.CompressFormat.PNG,100,out);
-                      else if(requestCode==SAVE_PDF) {
-                          int width=595, height=Math.max(842,(int)(width*(double)pendingBitmap.getHeight()/pendingBitmap.getWidth()));
-                          PdfDocument pdf=new PdfDocument();
-                          PdfDocument.Page page=pdf.startPage(new PdfDocument.PageInfo.Builder(width,height,1).create());
-                          page.getCanvas().drawBitmap(pendingBitmap,null,new Rect(0,0,width,height),new Paint(Paint.ANTI_ALIAS_FLAG));
-                          pdf.finishPage(page); pdf.writeTo(out); pdf.close();
-                      }
-                      Toast.makeText(this,"گزارش ذخیره شد",Toast.LENGTH_LONG).show();
-                  } catch(Exception ex) { Toast.makeText(this,"ذخیره گزارش انجام نشد",Toast.LENGTH_LONG).show(); }
-                  finally { pendingBitmap.recycle(); pendingBitmap=null; }
-              }
-          '''
-          replace_once("    private String normalize(String s) {", helper + "\n    private String normalize(String s) {", "export helpers")
-          replace_once('private String money(double v) { return fmt.format(Math.round(v)); }', 'private String money(double v) { return persian(fmt.format(Math.round(v))); }', "Persian money")
-          p.write_text(s, encoding="utf-8")
-          g = Path("source/app/build.gradle")
-          gs = g.read_text(encoding="utf-8")
-          gs = gs.replace("versionCode 1", "versionCode 2").replace("versionName '1.0'", "versionName '1.1'")
-          g.write_text(gs, encoding="utf-8")
-          PY
-          mkdir -p app/src/main/java/ir/yanico/installment
-          cp -a source/. .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app build.gradle settings.gradle gradle.properties
-          git commit -m "Add Yanico installment app v1.1"
-          git push origin HEAD:feature/yanico-v1.1
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -201,6 +40,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Yanico-v1.1-APK
+          name: Yanico-v1.2-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
