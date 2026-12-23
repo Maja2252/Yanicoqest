@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
         row.setBackground(round(summaryRowCount++ % 2 == 0 ? Color.rgb(232,244,247) : Color.rgb(246,248,252), 9));
         LinearLayout.LayoutParams rowParams = params(-1, -2);
         rowParams.topMargin = dp(7);
-        TextView summaryText = text(value + " تومان\\u00A0\\u00A0\\u00A0\\u00A0" + name,13,ink,true);
+        TextView summaryText = text(value + " تومان\u00A0\u00A0\u00A0\u00A0" + name,13,ink,true);
         summaryText.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         summaryText.setTextDirection(View.TEXT_DIRECTION_RTL);
         summaryText.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
