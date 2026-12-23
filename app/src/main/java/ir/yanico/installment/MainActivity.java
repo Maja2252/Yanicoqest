@@ -12,6 +12,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.InputType;
 import android.content.Intent;
+import android.content.ClipData;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -327,28 +328,39 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             int reportWidth = Math.max(summaryArea.getWidth(), dp(340));
             int summaryTop = dp(112);
             int footerTop = summaryTop + summaryArea.getHeight() + dp(28);
-            pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(290), Bitmap.Config.ARGB_8888);
+            pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(132), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(pendingBitmap);
             canvas.drawColor(Color.WHITE);
             drawReportText(canvas, "مرکز خدمات کسب‌وکار یانیکو", 18, navy, dp(18), dp(22), reportWidth-dp(36), Gravity.CENTER, true);
             drawReportText(canvas, "نرم افزار محاسبه اقساط ماهانه", 14, teal, dp(18), dp(52), reportWidth-dp(36), Gravity.CENTER, true);
             drawReportText(canvas, "گزارش محاسبه", 17, navy, dp(18), dp(82), reportWidth-dp(36), Gravity.CENTER, true);
             canvas.save(); canvas.translate(0, summaryTop); summaryArea.draw(canvas); canvas.restore();
-            drawReportText(canvas, "یانیکو، همراه دیجیتال شما", 15, navy, dp(18), footerTop, reportWidth-dp(36), Gravity.RIGHT, true);
-            drawReportText(canvas, "خدمات کامپیوتر: لپ‌تاپ استوک، سخت‌افزار و ...", 12, muted, dp(18), footerTop+dp(28), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "خدمات حسابداری: نمایندگی نرم‌افزار حسابداری محک، مشاوره مالی و حسابداری، آموزش و ...", 12, muted, dp(18), footerTop+dp(50), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "طراحی سایت", 12, muted, dp(18), footerTop+dp(72), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "مشاوره کسب‌وکار", 12, muted, dp(18), footerTop+dp(94), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "نمایندگی جنرال بیمه تعاون", 12, muted, dp(18), footerTop+dp(116), reportWidth-dp(36), Gravity.RIGHT, false);
+            int footerHeight = dp(132);
+            int logoLeft = reportWidth - dp(104);
+            int serviceX = dp(112);
+            int serviceWidth = Math.max(dp(90), logoLeft - serviceX - dp(6));
             int contactX = dp(18);
-            int contactWidth = reportWidth - dp(160);
-            drawReportText(canvas, "Yanico.ir", 13, teal, contactX, footerTop+dp(150), contactWidth, Gravity.LEFT, true);
-            drawReportText(canvas, "Mahak.Yanico.ir", 13, teal, contactX, footerTop+dp(176), contactWidth, Gravity.LEFT, true);
-            drawReportText(canvas, "۰۳۱۹۱۰۹۸۱۲۳", 13, navy, contactX, footerTop+dp(202), contactWidth, Gravity.LEFT, true);
-            drawReportText(canvas, "۰۹۱۳۲۶۲۶۴۳۰", 13, navy, contactX, footerTop+dp(228), contactWidth, Gravity.LEFT, true);
+            int contactWidth = dp(88);
+            String[] services = {
+                "یانیکو، همراه دیجیتال شما",
+                "خدمات کامپیوتر و لپ‌تاپ",
+                "نمایندگی نرم‌افزار محک",
+                "مشاوره مالی و حسابداری",
+                "طراحی سایت و کسب‌وکار",
+                "نمایندگی بیمه تعاون"
+            };
+            for (int i = 0; i < services.length; i++) {
+                drawFooterText(canvas, services[i], i == 0 ? 10 : 9, i == 0 ? navy : muted,
+                    serviceX, footerTop + dp(5 + i * 19), serviceWidth, Gravity.RIGHT, i == 0);
+            }
+            String[] contacts = {"Yanico.ir", "Mahak.Yanico.ir", "۰۳۱۹۱۰۹۸۱۲۳", "۰۹۱۳۲۶۲۶۴۳۰"};
+            for (int i = 0; i < contacts.length; i++) {
+                drawFooterText(canvas, contacts[i], 9, i < 2 ? teal : navy,
+                    contactX, footerTop + dp(15 + i * 26), contactWidth, Gravity.LEFT, true);
+            }
             Bitmap reportLogo = BitmapFactory.decodeResource(getResources(), R.drawable.yanico_logo);
             if (reportLogo != null) {
-                Rect logoRect = new Rect(reportWidth-dp(132), footerTop+dp(148), reportWidth-dp(18), footerTop+dp(238));
+                Rect logoRect = new Rect(logoLeft, footerTop + dp(4), reportWidth - dp(18), footerTop + footerHeight - dp(4));
                 canvas.drawBitmap(reportLogo, null, logoRect, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                 reportLogo.recycle();
             }
@@ -359,6 +371,22 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             startActivityForResult(intent,type);
         } catch(Exception ex) { Toast.makeText(this,"آماده‌سازی گزارش ناموفق بود",Toast.LENGTH_LONG).show(); }
     }
+    private void drawFooterText(Canvas canvas, String value, int size, int color, int x, int y, int width, int gravity, boolean bold) {
+        TextView view = text(value, size, color, bold);
+        view.setSingleLine(true);
+        view.setIncludeFontPadding(false);
+        view.setGravity(gravity | Gravity.CENTER_VERTICAL);
+        view.setTextDirection(View.TEXT_DIRECTION_RTL);
+        int w = Math.max(1, width), h = dp(18);
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                     View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, w, h);
+        canvas.save();
+        canvas.translate(x, y);
+        view.draw(canvas);
+        canvas.restore();
+    }
+
     private void drawReportText(Canvas canvas, String value, int size, int color, int x, int y, int width, int gravity, boolean bold) {
         TextView view = text(value, size, color, bold);
         view.setGravity(gravity | Gravity.CENTER_VERTICAL);
@@ -395,9 +423,10 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
                 .setPositiveButton("بله، باز کن", (dialog, which) -> {
                     try {
                         Intent openIntent = new Intent(Intent.ACTION_VIEW);
-                        openIntent.setDataAndType(savedUri, mimeType);
+                        openIntent.setDataAndType(savedUri, requestCode==SAVE_IMAGE ? "image/*" : mimeType);
+                        openIntent.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", savedUri));
                         openIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(Intent.createChooser(openIntent, "باز کردن فایل"));
+                        startActivity(openIntent);
                     } catch(Exception openError) {
                         Toast.makeText(this,"برنامه‌ای برای باز کردن این فایل پیدا نشد",Toast.LENGTH_LONG).show();
                     }
