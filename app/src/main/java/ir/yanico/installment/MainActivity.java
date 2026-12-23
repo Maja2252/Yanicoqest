@@ -13,6 +13,7 @@ import android.text.TextWatcher;
 import android.text.InputType;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -28,7 +29,7 @@ public class MainActivity extends Activity {
     private final int ink = Color.rgb(34,48,75);
     private final int muted = Color.rgb(112,126,150);
     private EditText amountInput, rateInput;
-    private Spinner countSpinner, methodSpinner;
+    private Spinner countSpinner;
     private LinearLayout resultArea, summaryArea;
     private final DecimalFormat fmt = new DecimalFormat("#,##0.##");
     private boolean updating = false;
@@ -50,19 +51,23 @@ public class MainActivity extends Activity {
         scroll.addView(page);
         setContentView(scroll);
 
-        FrameLayout topHeader = new FrameLayout(this);
-        page.addView(topHeader, params(-1, dp(82)));
+        LinearLayout topHeader = new LinearLayout(this);
+        topHeader.setOrientation(LinearLayout.HORIZONTAL);
+        topHeader.setGravity(Gravity.CENTER_VERTICAL);
+        topHeader.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        page.addView(topHeader, params(-1, dp(88)));
 
-        LinearLayout brandLogo = yanicoLogo();
-        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(dp(112), dp(64), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        ImageView brandLogo = new ImageView(this);
+        brandLogo.setImageResource(R.drawable.yanico_logo);
+        brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(112), dp(76));
         topHeader.addView(brandLogo, logoParams);
-        TextView title = text("مرکز خدمات کسب‌وکار یانیکو", 17, navy, true);
-        title.setGravity(Gravity.CENTER);
-        title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        TextView title = text("مرکز خدمات کسب‌وکار یانیکو", 16, navy, true);
+        title.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         title.setMaxLines(2);
-        FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
-        titleParams.leftMargin = dp(76);
-        titleParams.rightMargin = dp(8);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -1, 1);
+        titleParams.leftMargin = dp(8);
         topHeader.addView(title, titleParams);
 
         LinearLayout form = card();
@@ -84,23 +89,12 @@ public class MainActivity extends Activity {
         styleSpinner(countSpinner);
         form.addView(countSpinner, params(-1, 50));
 
-        form.addView(label("درصد سود پایه ماهانه"));
+        form.addView(label("درصد محاسبه اقساط ماهانه"));
         rateInput = edit("۶٫۵", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         rateInput.setText("۶٫۵");
         form.addView(rateInput, params(-1, 54));
 
-        form.addView(label("روش محاسبه"));
-        methodSpinner = new Spinner(this);
-        String[] methods = {"سود پلکانی روی سهم اصل هر قسط", "سود پلکانی روی مانده بدهی"};
-        methodSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, methods));
-        styleSpinner(methodSpinner);
-        form.addView(methodSpinner, params(-1, 50));
-
-        TextView hint = text("در روش اول، درصد هر ماه برابر شماره قسط × درصد پایه است. در روش دوم، سود روی مانده بدهی محاسبه می‌شود.", 11, muted, false);
-        hint.setPadding(0, dp(8), 0, 0);
-        form.addView(hint);
-
-        TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
+TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
         calculate.setGravity(Gravity.CENTER);
         calculate.setBackground(round(teal, 14));
         calculate.setPadding(0, dp(15), 0, dp(15));
@@ -135,10 +129,6 @@ public class MainActivity extends Activity {
             public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
             public void onNothingSelected(android.widget.AdapterView<?> p) {}
         });
-        methodSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
-            public void onNothingSelected(android.widget.AdapterView<?> p) {}
-        });
         amountInput.setText("۹۰,۰۰۰,۰۰۰");
         calculate();
     }
@@ -159,7 +149,7 @@ public class MainActivity extends Activity {
         double totalInterest = 0;
         double[] interests = new double[n];
         double[] principalParts = new double[n];
-        boolean balanceMethod = methodSpinner.getSelectedItemPosition() == 1;
+        boolean balanceMethod = false;
         double remaining = principal;
 
         for (int i=0;i<n;i++) {
@@ -184,7 +174,7 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setPadding(0,dp(12),0,dp(8));
-        String[] heads = {"قسط","اصل","درصد","سود","اصل + سود"};
+        String[] heads = {"قسط","اصل","درصد","مابه‌التفاوت","اصل + مابه‌التفاوت"};
         for(String h:heads) {
             TextView t = text(h,12,muted,true);
             t.setGravity(Gravity.CENTER);
@@ -215,7 +205,7 @@ public class MainActivity extends Activity {
         summaryArea.addView(summaryTitle);
         addSummary(summaryArea, "مبلغ اصل", money(principal));
         addSummary(summaryArea, "مجموع مابه‌التفاوت اقساط", money(totalInterest));
-        addSummary(summaryArea, "مبلغ کل با سود", money(total));
+        addSummary(summaryArea, "مبلغ کل با مابه‌التفاوت", money(total));
         TextView monthly = text("مبلغ هر قسط مساوی", 13, muted, true);
         monthly.setPadding(0, dp(12), 0, dp(3));
         summaryArea.addView(monthly);
@@ -261,6 +251,8 @@ public class MainActivity extends Activity {
 
     private TextView footerLine(String value) {
         TextView t = text(value,12,muted,false);
+        t.setIncludeFontPadding(false);
+        t.setTextSize(12);
         t.setPadding(0,0,0,0);
         return t;
     }
@@ -269,26 +261,10 @@ public class MainActivity extends Activity {
         t.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         t.setTextDirection(View.TEXT_DIRECTION_LTR);
         t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-        t.setPadding(0,dp(5),0,dp(2));
+        t.setIncludeFontPadding(false);
+        t.setPadding(0,dp(1),0,0);
         return t;
     }
-    private LinearLayout yanicoLogo() {
-        LinearLayout logo = new LinearLayout(this);
-        logo.setOrientation(LinearLayout.HORIZONTAL);
-        logo.setGravity(Gravity.CENTER_VERTICAL);
-        logo.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        TextView mark = text("Y",26,Color.WHITE,true);
-        mark.setGravity(Gravity.CENTER);
-        mark.setBackground(round(teal,13));
-        logo.addView(mark,params(dp(48),dp(48)));
-        TextView word = text("YANICO",13,navy,true);
-        word.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        word.setPadding(dp(5),0,0,0);
-        logo.addView(word,params(-2,dp(48)));
-        return logo;
-    }
-
-
     private TextWatcher groupingWatcher(EditText field, boolean decimal) {
         return new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
@@ -331,7 +307,12 @@ public class MainActivity extends Activity {
             pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(290), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(pendingBitmap);
             canvas.drawColor(Color.WHITE);
-            drawReportText(canvas, "YANICO", 19, teal, dp(18), dp(22), reportWidth-dp(36), Gravity.LEFT, true);
+            Bitmap reportLogo = BitmapFactory.decodeResource(getResources(), R.drawable.yanico_logo);
+            if (reportLogo != null) {
+                Rect logoRect = new Rect(dp(18), dp(10), dp(132), dp(80));
+                canvas.drawBitmap(reportLogo, null, logoRect, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                reportLogo.recycle();
+            }
             drawReportText(canvas, "مرکز خدمات کسب‌وکار یانیکو", 17, navy, dp(18), dp(54), reportWidth-dp(36), Gravity.CENTER, true);
             drawReportText(canvas, "گزارش محاسبه", 19, navy, dp(18), dp(82), reportWidth-dp(36), Gravity.CENTER, true);
             canvas.save(); canvas.translate(0, summaryTop); summaryArea.draw(canvas); canvas.restore();
