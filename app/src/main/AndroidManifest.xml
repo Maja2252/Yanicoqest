@@ -2,6 +2,8 @@
     <application
         android:theme="@style/AppTheme"
         android:label="Yanico محاسبه اقساط"
+        android:icon="@drawable/yanico_logo"
+        android:roundIcon="@drawable/yanico_logo"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
