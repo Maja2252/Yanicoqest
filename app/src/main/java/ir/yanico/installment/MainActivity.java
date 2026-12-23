@@ -54,24 +54,14 @@ public class MainActivity extends Activity {
         topHeader.setOrientation(LinearLayout.HORIZONTAL);
         topHeader.setGravity(Gravity.CENTER_VERTICAL);
         topHeader.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        page.addView(topHeader, params(-1, dp(76)));
+        page.addView(topHeader, params(-1, dp(82)));
 
-        TextView mahakLogo = text("محک", 23, Color.rgb(28,112,77), true);
-        mahakLogo.setGravity(Gravity.CENTER);
-        mahakLogo.setBackground(round(Color.WHITE, 12));
-        topHeader.addView(mahakLogo, params(dp(76), dp(64)));
-
-        LinearLayout heading = new LinearLayout(this);
-        heading.setOrientation(LinearLayout.VERTICAL);
-        heading.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-        heading.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(0, -2, 1);
-        headingParams.leftMargin = dp(12);
-        topHeader.addView(heading, headingParams);
-        TextView title = text("محاسبه اقساط", 25, navy, true);
-        title.setPadding(0, dp(2), 0, dp(3));
-        heading.addView(title);
-        heading.addView(text("YANICO  •  محاسبه‌گر سود پلکانی و اقساط مساوی", 12, muted, false));
+        topHeader.addView(yanicoLogo(), params(dp(112), dp(64)));
+        TextView title = text("مرکز خدمات کسب‌وکار یانیکو", 17, navy, true);
+        title.setGravity(Gravity.CENTER);
+        title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        title.setMaxLines(2);
+        topHeader.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
 
         LinearLayout form = card();
         LinearLayout.LayoutParams cp = params(-1, -2);
@@ -125,10 +115,17 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams fp = params(-1, -2);
         fp.topMargin = dp(24);
         page.addView(footer, fp);
-        footer.addView(text("یانیکو، همراه دیجیتال شما", 14, navy, true));
-        footer.addView(text("خدمات کامپیوتر: لپ‌تاپ استوک، سخت‌افزار و ...", 12, muted, false));
-        footer.addView(text("خدمات حسابداری: نمایندگی نرم‌افزار حسابداری محک، مشاوره مالی و حسابداری، آموزش و ...", 12, muted, false));
-        footer.addView(text("Yanico.ir  |  ۰۳۱۹۱۰۹۸۱۲۳  |  ۰۹۱۳۲۶۲۶۴۳۰", 12, teal, true));
+        TextView slogan = text("یانیکو، همراه دیجیتال شما", 14, navy, true);
+        footer.addView(slogan);
+        footer.addView(footerLine("خدمات کامپیوتر: لپ‌تاپ استوک، سخت‌افزار و ..."));
+        footer.addView(footerLine("خدمات حسابداری: نمایندگی نرم‌افزار حسابداری محک، مشاوره مالی و حسابداری، آموزش و ..."));
+        footer.addView(footerLine("طراحی سایت"));
+        footer.addView(footerLine("مشاوره کسب‌وکار"));
+        footer.addView(footerLine("نمایندگی جنرال بیمه تعاون"));
+        footer.addView(footerLink("Yanico.ir"));
+        footer.addView(footerLink("Mahak.Yanico.ir"));
+        footer.addView(footerLink("۰۳۱۹۱۰۹۸۱۲۳"));
+        footer.addView(footerLink("۰۹۱۳۲۶۲۶۴۳۰"));
 
         amountInput.addTextChangedListener(groupingWatcher(amountInput, false));
         rateInput.addTextChangedListener(groupingWatcher(rateInput, true));
@@ -205,13 +202,17 @@ public class MainActivity extends Activity {
             }
             tableCard.addView(row);
         }
+        summaryRowCount = 0;
         summaryArea = card();
         LinearLayout.LayoutParams sp = params(-1,-2);
         sp.topMargin = dp(18);
         resultArea.addView(summaryArea, sp);
-        summaryArea.addView(text("خلاصه محاسبه", 17, navy, true));
+        TextView summaryTitle = text("خلاصه محاسبه", 17, navy, true);
+        summaryTitle.setGravity(Gravity.CENTER);
+        summaryTitle.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        summaryArea.addView(summaryTitle);
         addSummary(summaryArea, "مبلغ اصل", money(principal));
-        addSummary(summaryArea, "مجموع سود", money(totalInterest));
+        addSummary(summaryArea, "مجموع مابه‌التفاوت اقساط", money(totalInterest));
         addSummary(summaryArea, "مبلغ کل با سود", money(total));
         TextView monthly = text("مبلغ هر قسط مساوی", 13, muted, true);
         monthly.setPadding(0, dp(12), 0, dp(3));
@@ -239,17 +240,50 @@ public class MainActivity extends Activity {
         pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
     }
 
+    private int summaryRowCount = 0;
     private void addSummary(LinearLayout box, String name, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0,dp(10),0,dp(4));
-        TextView a = text(name,13,muted,false);
+        row.setPadding(dp(10),dp(12),dp(10),dp(12));
+        row.setBackground(round(summaryRowCount++ % 2 == 0 ? Color.rgb(232,244,247) : Color.rgb(246,248,252), 9));
+        LinearLayout.LayoutParams rowParams = params(-1, -2);
+        rowParams.topMargin = dp(7);
+        TextView a = text(name,13,navy,true);
         TextView b = text(value + " تومان",13,ink,true);
-        b.setGravity(Gravity.RIGHT);
+        b.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         row.addView(a,new LinearLayout.LayoutParams(0,-2,1));
         row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
-        box.addView(row);
+        box.addView(row,rowParams);
+    }
+
+    private TextView footerLine(String value) {
+        TextView t = text(value,12,muted,false);
+        t.setPadding(0,0,0,0);
+        return t;
+    }
+    private TextView footerLink(String value) {
+        TextView t = text(value,13,teal,true);
+        t.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        t.setTextDirection(View.TEXT_DIRECTION_LTR);
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        t.setPadding(0,dp(5),0,dp(2));
+        return t;
+    }
+    private LinearLayout yanicoLogo() {
+        LinearLayout logo = new LinearLayout(this);
+        logo.setOrientation(LinearLayout.HORIZONTAL);
+        logo.setGravity(Gravity.CENTER_VERTICAL);
+        logo.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        TextView mark = text("Y",26,Color.WHITE,true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(round(teal,13));
+        logo.addView(mark,params(dp(48),dp(48)));
+        TextView word = text("YANICO",13,navy,true);
+        word.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        word.setPadding(dp(5),0,0,0);
+        logo.addView(word,params(-2,dp(48)));
+        return logo;
     }
 
 
@@ -292,17 +326,23 @@ public class MainActivity extends Activity {
             int reportWidth = Math.max(summaryArea.getWidth(), dp(340));
             int summaryTop = dp(112);
             int footerTop = summaryTop + summaryArea.getHeight() + dp(28);
-            pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(210), Bitmap.Config.ARGB_8888);
+            pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(290), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(pendingBitmap);
             canvas.drawColor(Color.WHITE);
-            drawReportText(canvas, "محک", 24, Color.rgb(28,112,77), dp(18), dp(22), dp(92), Gravity.LEFT, true);
-            drawReportText(canvas, "گزارش محاسبه اقساط", 19, navy, dp(18), dp(58), reportWidth-dp(36), Gravity.RIGHT, true);
+            drawReportText(canvas, "YANICO", 19, teal, dp(18), dp(22), reportWidth-dp(36), Gravity.LEFT, true);
+            drawReportText(canvas, "مرکز خدمات کسب‌وکار یانیکو", 17, navy, dp(18), dp(54), reportWidth-dp(36), Gravity.CENTER, true);
+            drawReportText(canvas, "گزارش محاسبه", 19, navy, dp(18), dp(82), reportWidth-dp(36), Gravity.CENTER, true);
             canvas.save(); canvas.translate(0, summaryTop); summaryArea.draw(canvas); canvas.restore();
             drawReportText(canvas, "یانیکو، همراه دیجیتال شما", 15, navy, dp(18), footerTop, reportWidth-dp(36), Gravity.RIGHT, true);
-            drawReportText(canvas, "خدمات کامپیوتر: لپ‌تاپ استوک، سخت‌افزار و ...", 12, muted, dp(18), footerTop+dp(30), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "خدمات حسابداری: نمایندگی نرم‌افزار حسابداری محک، مشاوره مالی و حسابداری، آموزش و ...", 12, muted, dp(18), footerTop+dp(56), reportWidth-dp(36), Gravity.RIGHT, false);
-            drawReportText(canvas, "Yanico.ir", 13, teal, dp(18), footerTop+dp(112), reportWidth-dp(36), Gravity.RIGHT, true);
-            drawReportText(canvas, "۰۳۱۹۱۰۹۸۱۲۳  |  ۰۹۱۳۲۶۲۶۴۳۰", 13, navy, dp(18), footerTop+dp(142), reportWidth-dp(36), Gravity.RIGHT, true);
+            drawReportText(canvas, "خدمات کامپیوتر: لپ‌تاپ استوک، سخت‌افزار و ...", 12, muted, dp(18), footerTop+dp(28), reportWidth-dp(36), Gravity.RIGHT, false);
+            drawReportText(canvas, "خدمات حسابداری: نمایندگی نرم‌افزار حسابداری محک، مشاوره مالی و حسابداری، آموزش و ...", 12, muted, dp(18), footerTop+dp(50), reportWidth-dp(36), Gravity.RIGHT, false);
+            drawReportText(canvas, "طراحی سایت", 12, muted, dp(18), footerTop+dp(72), reportWidth-dp(36), Gravity.RIGHT, false);
+            drawReportText(canvas, "مشاوره کسب‌وکار", 12, muted, dp(18), footerTop+dp(94), reportWidth-dp(36), Gravity.RIGHT, false);
+            drawReportText(canvas, "نمایندگی جنرال بیمه تعاون", 12, muted, dp(18), footerTop+dp(116), reportWidth-dp(36), Gravity.RIGHT, false);
+            drawReportText(canvas, "Yanico.ir", 13, teal, dp(18), footerTop+dp(150), reportWidth-dp(36), Gravity.LEFT, true);
+            drawReportText(canvas, "Mahak.Yanico.ir", 13, teal, dp(18), footerTop+dp(176), reportWidth-dp(36), Gravity.LEFT, true);
+            drawReportText(canvas, "۰۳۱۹۱۰۹۸۱۲۳", 13, navy, dp(18), footerTop+dp(202), reportWidth-dp(36), Gravity.LEFT, true);
+            drawReportText(canvas, "۰۹۱۳۲۶۲۶۴۳۰", 13, navy, dp(18), footerTop+dp(228), reportWidth-dp(36), Gravity.LEFT, true);
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType(type==SAVE_IMAGE ? "image/png" : "application/pdf");
