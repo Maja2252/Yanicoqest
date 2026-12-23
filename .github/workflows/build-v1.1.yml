@@ -71,30 +71,30 @@ jobs:
           replace_once('TextView t = text(h,10,muted,true);', 'TextView t = text(h,12,muted,true);', "larger table header")
           replace_once('row.setPadding(0,dp(10),0,dp(10));', 'row.setPadding(0,dp(14),0,dp(14));', "larger table rows")
           replace_once('TextView t = text(val,9,ink,false);', 'TextView t = text(val,12,ink,false);', "larger table text")
-          marker = """            tableCard.addView(row);
-          }
-          """
-          add = """            tableCard.addView(row);
-                  }
-                  LinearLayout actions = new LinearLayout(this);
-                  actions.setOrientation(LinearLayout.HORIZONTAL);
-                  actions.setPadding(0,dp(16),0,0);
-                  tableCard.addView(actions);
-                  TextView imageBtn = text("ذخیره تصویر",15,Color.WHITE,true);
-                  imageBtn.setGravity(Gravity.CENTER);
-                  imageBtn.setBackground(round(navy,12));
-                  TextView pdfBtn = text("ذخیره PDF",15,Color.WHITE,true);
-                  pdfBtn.setGravity(Gravity.CENTER);
-                  pdfBtn.setBackground(round(teal,12));
-                  LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0,dp(52),1);
-                  actionParams.setMargins(dp(4),0,dp(4),0);
-                  actions.addView(imageBtn,actionParams);
-                  actions.addView(pdfBtn,actionParams);
-                  imageBtn.setOnClickListener(v -> saveReport(SAVE_IMAGE));
-                  pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
-          """
-          replace_once(marker, add, "report buttons")
-          helper = r'''
+          m = re.search(r'            tableCard\\.addView\\(row\\);\\n\\s*\\}', s)
+if not m:
+    raise SystemExit("Patch anchor not found: report buttons")
+add = """            tableCard.addView(row);
+        }
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0,dp(16),0,0);
+        tableCard.addView(actions);
+        TextView imageBtn = text("ذخیره تصویر",15,Color.WHITE,true);
+        imageBtn.setGravity(Gravity.CENTER);
+        imageBtn.setBackground(round(navy,12));
+        TextView pdfBtn = text("ذخیره PDF",15,Color.WHITE,true);
+        pdfBtn.setGravity(Gravity.CENTER);
+        pdfBtn.setBackground(round(teal,12));
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0,dp(52),1);
+        actionParams.setMargins(dp(4),0,dp(4),0);
+        actions.addView(imageBtn,actionParams);
+        actions.addView(pdfBtn,actionParams);
+        imageBtn.setOnClickListener(v -> saveReport(SAVE_IMAGE));
+        pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
+"""
+s = s[:m.start()] + add + s[m.end():]
+helper = r'''
               private TextWatcher groupingWatcher(EditText field, boolean decimal) {
                   return new TextWatcher() {
                       public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
