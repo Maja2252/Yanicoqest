@@ -404,35 +404,84 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(resultCode!=RESULT_OK || data==null || data.getData()==null || pendingBitmap==null) return;
-        try (OutputStream out=getContentResolver().openOutputStream(data.getData())) {
-            if(requestCode==SAVE_IMAGE) pendingBitmap.compress(Bitmap.CompressFormat.PNG,100,out);
-            else if(requestCode==SAVE_PDF) {
-                int width=595, height=Math.max(842,(int)(width*(double)pendingBitmap.getHeight()/pendingBitmap.getWidth()));
-                PdfDocument pdf=new PdfDocument();
-                PdfDocument.Page page=pdf.startPage(new PdfDocument.PageInfo.Builder(width,height,1).create());
-                page.getCanvas().drawBitmap(pendingBitmap,null,new Rect(0,0,width,height),new Paint(Paint.ANTI_ALIAS_FLAG));
-                pdf.finishPage(page); pdf.writeTo(out); pdf.close();
+        if (requestCode != SAVE_IMAGE && requestCode != SAVE_PDF) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            releasePendingReport();
+            return;
+        }
+        final Uri savedUri = data.getData();
+        boolean saved = false;
+        PdfDocument pdf = null;
+        try {
+            if (pendingBitmap == null || pendingBitmap.isRecycled()) {
+                throw new IllegalStateException("گزارشی برای ذخیره وجود ندارد");
             }
-            Uri savedUri = data.getData();
-            Toast.makeText(this,"گزارش ذخیره شد",Toast.LENGTH_LONG).show();
-            String mimeType = requestCode==SAVE_IMAGE ? "image/png" : "application/pdf";
-            new android.app.AlertDialog.Builder(this)
-                .setMessage("فایل ذخیره شد. مایلید آن را باز کنید؟")
-                .setNegativeButton("خیر", (dialog, which) -> {})
-                .setPositiveButton("بله، باز کن", (dialog, which) -> {
-                    try {
-                        Intent openIntent = new Intent(Intent.ACTION_VIEW);
-                        openIntent.setDataAndType(savedUri, requestCode==SAVE_IMAGE ? "image/*" : mimeType);
-                        openIntent.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", savedUri));
-                        openIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(openIntent);
-                    } catch(Exception openError) {
-                        Toast.makeText(this,"برنامه‌ای برای باز کردن این فایل پیدا نشد",Toast.LENGTH_LONG).show();
-                    }
-                }).show();
-        } catch(Exception ex) { Toast.makeText(this,"ذخیره گزارش انجام نشد",Toast.LENGTH_LONG).show(); }
-        finally { if(pendingBitmap!=null){ pendingBitmap.recycle(); pendingBitmap=null; } }
+            try (OutputStream out = getContentResolver().openOutputStream(savedUri, "w")) {
+                if (out == null) throw new java.io.IOException("امکان نوشتن فایل وجود ندارد");
+                if (requestCode == SAVE_IMAGE) {
+                    saved = pendingBitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+                    if (!saved) throw new java.io.IOException("ساخت تصویر ناموفق بود");
+                } else {
+                    int width = 595;
+                    int height = Math.max(842, (int)(width * (double)pendingBitmap.getHeight() / pendingBitmap.getWidth()));
+                    pdf = new PdfDocument();
+                    PdfDocument.Page page = pdf.startPage(new PdfDocument.PageInfo.Builder(width, height, 1).create());
+                    page.getCanvas().drawBitmap(pendingBitmap, null, new Rect(0, 0, width, height), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                    pdf.finishPage(page);
+                    pdf.writeTo(out);
+                    saved = true;
+                }
+                out.flush();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "ذخیره گزارش انجام نشد: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+        } finally {
+            if (pdf != null) {
+                try { pdf.close(); } catch (Exception ignored) {}
+            }
+            releasePendingReport();
+        }
+        if (!saved) return;
+
+        Toast.makeText(this, "گزارش با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show();
+        String message = "فایل ذخیره شد. مایلید آن را باز کنید؟";
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("ذخیره گزارش")
+            .setMessage(message)
+            .setNegativeButton("خیر", (dialog, which) -> {})
+            .setPositiveButton("بله، باز کن", (dialog, which) -> openSavedReport(savedUri, requestCode))
+            .setCancelable(true)
+            .show();
+    }
+
+    private void releasePendingReport() {
+        if (pendingBitmap != null) {
+            if (!pendingBitmap.isRecycled()) pendingBitmap.recycle();
+            pendingBitmap = null;
+        }
+    }
+
+    private void openSavedReport(Uri uri, int requestCode) {
+        String mime = requestCode == SAVE_IMAGE ? "image/png" : "application/pdf";
+        Intent openIntent = new Intent(Intent.ACTION_VIEW);
+        openIntent.setDataAndType(uri, mime);
+        openIntent.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", uri));
+        openIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(openIntent);
+        } catch (android.content.ActivityNotFoundException firstError) {
+            try {
+                Intent fallback = new Intent(Intent.ACTION_VIEW);
+                fallback.setDataAndType(uri, requestCode == SAVE_IMAGE ? "image/*" : "application/pdf");
+                fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                fallback.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", uri));
+                startActivity(fallback);
+            } catch (Exception secondError) {
+                Toast.makeText(this, "برنامه‌ای برای باز کردن این فایل پیدا نشد", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "باز کردن فایل ممکن نشد", Toast.LENGTH_LONG).show();
+        }
     }
 
     private String normalize(String s) {
