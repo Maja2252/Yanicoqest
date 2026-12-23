@@ -1,11 +1,10 @@
-name: Build Yanico v1.1
+name: Build Yanico v1.1 (retry)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/yanico-v1.1
-    paths:
-      - .github/workflows/build-v1.1.yml
 
 permissions:
   contents: write
