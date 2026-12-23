@@ -336,7 +336,7 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             drawReportText(canvas, "گزارش محاسبه", 17, navy, dp(18), dp(82), reportWidth-dp(36), Gravity.CENTER, true);
             canvas.save(); canvas.translate(0, summaryTop); summaryArea.draw(canvas); canvas.restore();
             int footerHeight = dp(132);
-            int logoLeft = reportWidth - dp(104);
+            int logoLeft = reportWidth - dp(94);
             int serviceX = dp(112);
             int serviceWidth = Math.max(dp(90), logoLeft - serviceX - dp(6));
             int contactX = dp(18);
@@ -356,11 +356,24 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             String[] contacts = {"Yanico.ir", "Mahak.Yanico.ir", "۰۳۱۹۱۰۹۸۱۲۳", "۰۹۱۳۲۶۲۶۴۳۰"};
             for (int i = 0; i < contacts.length; i++) {
                 drawFooterText(canvas, contacts[i], 9, i < 2 ? teal : navy,
-                    contactX, footerTop + dp(15 + i * 26), contactWidth, Gravity.LEFT, true);
+                    contactX, footerTop + dp(19 + i * 19), contactWidth, Gravity.LEFT, true);
             }
             Bitmap reportLogo = BitmapFactory.decodeResource(getResources(), R.drawable.yanico_logo);
             if (reportLogo != null) {
-                Rect logoRect = new Rect(logoLeft, footerTop + dp(4), reportWidth - dp(18), footerTop + footerHeight - dp(4));
+                // Keep the original logo aspect ratio; fit it into a compact box without stretching.
+                float maxLogoWidth = dp(76);
+                float maxLogoHeight = dp(76);
+                float scale = Math.min(maxLogoWidth / reportLogo.getWidth(), maxLogoHeight / reportLogo.getHeight());
+                int fittedWidth = Math.max(1, Math.round(reportLogo.getWidth() * scale));
+                int fittedHeight = Math.max(1, Math.round(reportLogo.getHeight() * scale));
+                int logoCenterX = reportWidth - dp(18) - dp(38);
+                int logoCenterY = footerTop + footerHeight / 2;
+                Rect logoRect = new Rect(
+                    logoCenterX - fittedWidth / 2,
+                    logoCenterY - fittedHeight / 2,
+                    logoCenterX + fittedWidth / 2,
+                    logoCenterY + fittedHeight / 2
+                );
                 canvas.drawBitmap(reportLogo, null, logoRect, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                 reportLogo.recycle();
             }
