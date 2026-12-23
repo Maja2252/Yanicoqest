@@ -29,12 +29,12 @@ public class MainActivity extends Activity {
     private final int teal = Color.rgb(17,184,176);
     private final int ink = Color.rgb(34,48,75);
     private final int muted = Color.rgb(112,126,150);
-    private EditText amountInput, rateInput;
+    private EditText amountInput, rateInput, customerInput;
     private Spinner countSpinner;
     private LinearLayout resultArea, summaryArea;
     private final DecimalFormat fmt = new DecimalFormat("#,##0.##");
     private boolean updating = false;
-    private static final int SAVE_IMAGE = 71, SAVE_PDF = 72;
+    private static final int SAVE_IMAGE = 71, SAVE_PDF = 72, SHARE_IMAGE = 73, SHARE_PDF = 74;
     private Bitmap pendingBitmap;
 
     @Override public void onCreate(Bundle state) {
@@ -89,6 +89,10 @@ public class MainActivity extends Activity {
         rateInput = edit("۶٫۵", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         rateInput.setText("۶٫۵");
         form.addView(rateInput, params(-1, 54));
+
+        form.addView(label("نام مشتری"));
+        customerInput = edit("نام مشتری را وارد کنید", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        form.addView(customerInput, params(-1, 54));
 
         resultArea = new LinearLayout(this);
         resultArea.setOrientation(LinearLayout.VERTICAL);
@@ -236,15 +240,20 @@ public class MainActivity extends Activity {
         TextView imageBtn = text("ذخیره تصویر",15,Color.WHITE,true);
         imageBtn.setGravity(Gravity.CENTER);
         imageBtn.setBackground(round(navy,12));
-        TextView pdfBtn = text("ذخیره PDF",15,Color.WHITE,true);
+        TextView pdfBtn = text("ذخیره PDF",14,Color.WHITE,true);
         pdfBtn.setGravity(Gravity.CENTER);
         pdfBtn.setBackground(round(teal,12));
+        TextView shareBtn = text("اشتراک‌گذاری",14,Color.WHITE,true);
+        shareBtn.setGravity(Gravity.CENTER);
+        shareBtn.setBackground(round(Color.rgb(38,142,104),12));
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0,dp(52),1);
-        actionParams.setMargins(dp(4),0,dp(4),0);
+        actionParams.setMargins(dp(3),0,dp(3),0);
         actions.addView(imageBtn,actionParams);
         actions.addView(pdfBtn,actionParams);
+        actions.addView(shareBtn,actionParams);
         imageBtn.setOnClickListener(v -> saveReport(SAVE_IMAGE));
         pdfBtn.setOnClickListener(v -> saveReport(SAVE_PDF));
+        shareBtn.setOnClickListener(v -> chooseShareType());
     }
 
     private int summaryRowCount = 0;
@@ -313,11 +322,60 @@ public class MainActivity extends Activity {
             .replace('5','۵').replace('6','۶').replace('7','۷').replace('8','۸').replace('9','۹')
             .replace('.', '٫').replace(',', '٬');
     }
+    private void chooseShareType() {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("نوع فایل برای اشتراک‌گذاری")
+            .setItems(new String[]{"تصویر", "PDF"}, (dialog, which) -> saveReport(which == 0 ? SHARE_IMAGE : SHARE_PDF))
+            .show();
+    }
+
+    private boolean isImageRequest(int type) {
+        return type == SAVE_IMAGE || type == SHARE_IMAGE;
+    }
+
+    private String reportFileName() {
+        String customer = customerInput == null ? "" : customerInput.getText().toString().trim();
+        StringBuilder safe = new StringBuilder();
+        for (int i=0; i<customer.length(); i++) {
+            char ch = customer.charAt(i);
+            if (ch=='/' || ch=='\\' || ch==':' || ch=='*' || ch=='?' || ch=='"' || ch=='<' || ch=='>' || ch=='|') safe.append('_');
+            else if (!Character.isISOControl(ch)) safe.append(ch);
+        }
+        String name = safe.toString().trim().replaceAll("\\s+", " ");
+        if (name.isEmpty()) name = "گزارش";
+        return name + "-" + jalaliDate();
+    }
+
+    private String jalaliDate() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int gy = c.get(java.util.Calendar.YEAR);
+        int gm = c.get(java.util.Calendar.MONTH) + 1;
+        int gd = c.get(java.util.Calendar.DAY_OF_MONTH);
+        int[] gdm = {0,31,((gy%4==0 && gy%100!=0) || gy%400==0)?29:28,31,30,31,30,31,31,30,31,30,31};
+        int gy2 = gy - 1600, gm2 = gm - 1, gd2 = gd - 1;
+        long gDayNo = 365L*gy2 + (gy2+3)/4 - (gy2+99)/100 + (gy2+399)/400;
+        for (int i=0;i<gm2;i++) gDayNo += gdm[i+1];
+        gDayNo += gd2;
+        long jDayNo = gDayNo - 79;
+        long jNp = jDayNo / 12053;
+        jDayNo %= 12053;
+        int jy = (int)(979 + 33*jNp + 4*(jDayNo/1461));
+        jDayNo %= 1461;
+        if (jDayNo >= 366) {
+            jy += (int)((jDayNo-1)/365);
+            jDayNo = (jDayNo-1)%365;
+        }
+        int jm, jd;
+        if (jDayNo < 186) { jm = 1 + (int)(jDayNo/31); jd = 1 + (int)(jDayNo%31); }
+        else { jm = 7 + (int)((jDayNo-186)/30); jd = 1 + (int)((jDayNo-186)%30); }
+        return String.format(Locale.US, "%04d%02d%02d", jy, jm, jd);
+    }
+
     private void saveReport(int type) {
         try {
             if (summaryArea==null || summaryArea.getWidth()==0 || summaryArea.getHeight()==0) return;
             int reportWidth = Math.max(summaryArea.getWidth(), dp(340));
-            int summaryTop = dp(112);
+            int summaryTop = dp(140);
             int footerTop = summaryTop + summaryArea.getHeight() + dp(28);
             pendingBitmap = Bitmap.createBitmap(reportWidth, footerTop + dp(132), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(pendingBitmap);
@@ -325,6 +383,8 @@ public class MainActivity extends Activity {
             drawReportText(canvas, "مرکز خدمات کسب‌وکار یانیکو", 18, navy, dp(18), dp(22), reportWidth-dp(36), Gravity.CENTER, true);
             drawReportText(canvas, "نرم افزار محاسبه اقساط ماهانه", 14, teal, dp(18), dp(52), reportWidth-dp(36), Gravity.CENTER, true);
             drawReportText(canvas, "گزارش محاسبه", 17, navy, dp(18), dp(82), reportWidth-dp(36), Gravity.CENTER, true);
+            String customerName = customerInput == null ? "" : customerInput.getText().toString().trim();
+            if (!customerName.isEmpty()) drawReportText(canvas, "نام مشتری: " + customerName, 13, ink, dp(18), dp(108), reportWidth-dp(36), Gravity.CENTER, true);
             canvas.save(); canvas.translate(0, summaryTop); summaryArea.draw(canvas); canvas.restore();
             int footerHeight = dp(132);
             int logoLeft = reportWidth - dp(94);
@@ -370,8 +430,9 @@ public class MainActivity extends Activity {
             }
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType(type==SAVE_IMAGE ? "image/png" : "application/pdf");
-            intent.putExtra(Intent.EXTRA_TITLE,type==SAVE_IMAGE ? "Yanico-Installment.png" : "Yanico-Installment.pdf");
+            boolean imageType = isImageRequest(type);
+            intent.setType(imageType ? "image/png" : "application/pdf");
+            intent.putExtra(Intent.EXTRA_TITLE, reportFileName() + (imageType ? ".png" : ".pdf"));
             startActivityForResult(intent,type);
         } catch(Exception ex) { Toast.makeText(this,"آماده‌سازی گزارش ناموفق بود",Toast.LENGTH_LONG).show(); }
     }
@@ -408,7 +469,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if (requestCode != SAVE_IMAGE && requestCode != SAVE_PDF) return;
+        if (requestCode != SAVE_IMAGE && requestCode != SAVE_PDF && requestCode != SHARE_IMAGE && requestCode != SHARE_PDF) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             releasePendingReport();
             return;
@@ -422,7 +483,7 @@ public class MainActivity extends Activity {
             }
             try (OutputStream out = getContentResolver().openOutputStream(savedUri, "w")) {
                 if (out == null) throw new java.io.IOException("امکان نوشتن فایل وجود ندارد");
-                if (requestCode == SAVE_IMAGE) {
+                if (isImageRequest(requestCode)) {
                     saved = pendingBitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
                     if (!saved) throw new java.io.IOException("ساخت تصویر ناموفق بود");
                 } else {
@@ -448,6 +509,10 @@ public class MainActivity extends Activity {
         if (!saved) return;
 
         Toast.makeText(this, "گزارش با موفقیت ذخیره شد", Toast.LENGTH_SHORT).show();
+        if (requestCode == SHARE_IMAGE || requestCode == SHARE_PDF) {
+            shareSavedReport(savedUri, isImageRequest(requestCode));
+            return;
+        }
         String message = "فایل ذخیره شد. مایلید آن را باز کنید؟";
         new android.app.AlertDialog.Builder(this)
             .setTitle("ذخیره گزارش")
@@ -458,6 +523,19 @@ public class MainActivity extends Activity {
             .show();
     }
 
+    private void shareSavedReport(Uri uri, boolean imageType) {
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType(imageType ? "image/png" : "application/pdf");
+        shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+        shareIntent.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", uri));
+        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری گزارش"));
+        } catch (Exception ex) {
+            Toast.makeText(this, "اشتراک‌گذاری فایل ممکن نشد", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void releasePendingReport() {
         if (pendingBitmap != null) {
             if (!pendingBitmap.isRecycled()) pendingBitmap.recycle();
@@ -466,7 +544,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSavedReport(Uri uri, int requestCode) {
-        String mime = requestCode == SAVE_IMAGE ? "image/png" : "application/pdf";
+        String mime = isImageRequest(requestCode) ? "image/png" : "application/pdf";
         Intent openIntent = new Intent(Intent.ACTION_VIEW);
         openIntent.setDataAndType(uri, mime);
         openIntent.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", uri));
@@ -476,7 +554,7 @@ public class MainActivity extends Activity {
         } catch (android.content.ActivityNotFoundException firstError) {
             try {
                 Intent fallback = new Intent(Intent.ACTION_VIEW);
-                fallback.setDataAndType(uri, requestCode == SAVE_IMAGE ? "image/*" : "application/pdf");
+                fallback.setDataAndType(uri, isImageRequest(requestCode) ? "image/*" : "application/pdf");
                 fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 fallback.setClipData(ClipData.newUri(getContentResolver(), "Yanico report", uri));
                 startActivity(fallback);
