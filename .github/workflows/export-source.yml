@@ -1,0 +1,32 @@
+name: Export Yanico project source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - temporary/export-project-source
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p exported-project
+          unzip -q YanicoQest-Android-Project.zip -d exported-project
+          echo "Extracted project files:"
+          find exported-project -maxdepth 5 -type f | sort
+
+      - name: Upload extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yanico-Project-Source
+          path: exported-project/
+          if-no-files-found: error
+          retention-days: 7
