@@ -90,15 +90,6 @@ public class MainActivity extends Activity {
         rateInput.setText("۶٫۵");
         form.addView(rateInput, params(-1, 54));
 
-TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
-        calculate.setGravity(Gravity.CENTER);
-        calculate.setBackground(round(teal, 14));
-        calculate.setPadding(0, dp(15), 0, dp(15));
-        LinearLayout.LayoutParams bp = params(-1, -2);
-        bp.topMargin = dp(16);
-        form.addView(calculate, bp);
-        calculate.setOnClickListener(v -> calculate());
-
         resultArea = new LinearLayout(this);
         resultArea.setOrientation(LinearLayout.VERTICAL);
         page.addView(resultArea, params(-1, -2));
