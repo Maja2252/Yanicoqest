@@ -217,11 +217,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams equalBoxParams = params(-1, -2);
         equalBoxParams.topMargin = dp(14);
         summaryArea.addView(equalInstallmentBox, equalBoxParams);
-        TextView monthly = text("مبلغ هر قسط مساوی", 14, navy, true);
+        TextView monthly = text("تعداد " + persian(String.valueOf(n)) + " قسط", 15, navy, true);
         monthly.setGravity(Gravity.CENTER);
         monthly.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         equalInstallmentBox.addView(monthly);
-        TextView monthlyValue = text(money(installment) + " تومان", 24, teal, true);
+        TextView monthlyValue = text("هر قسط " + money(installment) + " تومان", 22, teal, true);
         monthlyValue.setGravity(Gravity.CENTER);
         monthlyValue.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         monthlyValue.setPadding(0, dp(6), 0, 0);
