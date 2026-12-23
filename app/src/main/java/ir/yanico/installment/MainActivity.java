@@ -75,12 +75,13 @@ public class MainActivity extends Activity {
         form.addView(amountInput, params(-1, 54));
 
         form.addView(label("تعداد اقساط"));
-        String[] counts = new String[15];
-        for (int i=0;i<15;i++) counts[i] = persian(String.valueOf(i+1)) + " قسط";
+        String[] counts = new String[16];
+        counts[0] = "انتخاب تعداد اقساط";
+        for (int i=0;i<15;i++) counts[i+1] = persian(String.valueOf(i+1)) + " قسط";
         countSpinner = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, counts);
         countSpinner.setAdapter(adapter);
-        countSpinner.setSelection(5);
+        countSpinner.setSelection(0);
         styleSpinner(countSpinner);
         form.addView(countSpinner, params(-1, 50));
 
@@ -141,8 +142,7 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) { calculate(); }
             public void onNothingSelected(android.widget.AdapterView<?> p) {}
         });
-        amountInput.setText("۹۰,۰۰۰,۰۰۰");
-        calculate();
+        // مبلغ کل و تعداد اقساط در شروع خالی باشند؛ محاسبه پس از ورود و انتخاب کاربر انجام می‌شود.
     }
 
     private void calculate() {
@@ -154,7 +154,7 @@ TextView calculate = text("محاسبه اقساط", 16, Color.WHITE, true);
             principal = Double.parseDouble(normalize(amountInput.getText().toString()).replace(",", "").trim());
             rate = Double.parseDouble(normalize(rateInput.getText().toString()).trim());
         } catch (Exception ex) { return; }
-        int n = countSpinner.getSelectedItemPosition() + 1;
+        int n = countSpinner.getSelectedItemPosition();
         if (principal <= 0 || rate < 0 || n < 1) return;
 
         double principalPart = principal / n;
