@@ -50,18 +50,20 @@ public class MainActivity extends Activity {
         scroll.addView(page);
         setContentView(scroll);
 
-        LinearLayout topHeader = new LinearLayout(this);
-        topHeader.setOrientation(LinearLayout.HORIZONTAL);
-        topHeader.setGravity(Gravity.CENTER_VERTICAL);
-        topHeader.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        FrameLayout topHeader = new FrameLayout(this);
         page.addView(topHeader, params(-1, dp(82)));
 
-        topHeader.addView(yanicoLogo(), params(dp(112), dp(64)));
+        LinearLayout brandLogo = yanicoLogo();
+        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(dp(112), dp(64), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        topHeader.addView(brandLogo, logoParams);
         TextView title = text("مرکز خدمات کسب‌وکار یانیکو", 17, navy, true);
         title.setGravity(Gravity.CENTER);
         title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         title.setMaxLines(2);
-        topHeader.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
+        FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
+        titleParams.leftMargin = dp(76);
+        titleParams.rightMargin = dp(8);
+        topHeader.addView(title, titleParams);
 
         LinearLayout form = card();
         LinearLayout.LayoutParams cp = params(-1, -2);
