@@ -428,9 +428,15 @@ public class MainActivity extends Activity {
                 canvas.drawBitmap(reportLogo, null, logoRect, new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                 reportLogo.recycle();
             }
+            boolean imageType = isImageRequest(type);
+            if (type == SHARE_IMAGE || type == SHARE_PDF) {
+                Uri shareUri = writeReportToCache(imageType);
+                releasePendingReport();
+                shareSavedReport(shareUri, imageType);
+                return;
+            }
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            boolean imageType = isImageRequest(type);
             intent.setType(imageType ? "image/png" : "application/pdf");
             intent.putExtra(Intent.EXTRA_TITLE, reportFileName() + (imageType ? ".png" : ".pdf"));
             startActivityForResult(intent,type);
@@ -521,6 +527,37 @@ public class MainActivity extends Activity {
             .setPositiveButton("بله، باز کن", (dialog, which) -> openSavedReport(savedUri, requestCode))
             .setCancelable(true)
             .show();
+    }
+
+    private Uri writeReportToCache(boolean imageType) throws Exception {
+        if (pendingBitmap == null || pendingBitmap.isRecycled()) {
+            throw new IllegalStateException("گزارشی برای اشتراک‌گذاری وجود ندارد");
+        }
+        java.io.File dir = new java.io.File(getCacheDir(), "shared_reports");
+        if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("ساخت پوشه موقت ناموفق بود");
+        String fileName = reportFileName() + (imageType ? ".png" : ".pdf");
+        java.io.File file = new java.io.File(dir, fileName);
+        try (OutputStream out = new java.io.FileOutputStream(file)) {
+            if (imageType) {
+                if (!pendingBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw new java.io.IOException("ساخت تصویر ناموفق بود");
+                }
+            } else {
+                int width = 595;
+                int height = Math.max(842, (int)(width * (double)pendingBitmap.getHeight() / pendingBitmap.getWidth()));
+                PdfDocument document = new PdfDocument();
+                try {
+                    PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(width, height, 1).create());
+                    page.getCanvas().drawBitmap(pendingBitmap, null, new Rect(0, 0, width, height), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+                    document.finishPage(page);
+                    document.writeTo(out);
+                } finally {
+                    document.close();
+                }
+            }
+            out.flush();
+        }
+        return Uri.parse("content://ir.yanico.installment.share/report/" + Uri.encode(fileName));
     }
 
     private void shareSavedReport(Uri uri, boolean imageType) {
