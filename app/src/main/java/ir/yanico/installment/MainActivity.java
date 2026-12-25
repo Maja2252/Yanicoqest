@@ -147,7 +147,10 @@ public class MainActivity extends Activity {
         double rate;
         try {
             principal = Double.parseDouble(normalize(amountInput.getText().toString()).replace(",", "").trim());
-            rate = Double.parseDouble(normalize(rateInput.getText().toString()).trim());
+            String rateText = normalize(rateInput.getText().toString()).trim();
+            if (rateText.indexOf('.') < 0 && rateText.indexOf(',') >= 0) rateText = rateText.replace(',', '.');
+            else rateText = rateText.replace(",", "");
+            rate = Double.parseDouble(rateText);
         } catch (Exception ex) { return; }
         int n = countSpinner.getSelectedItemPosition();
         if (principal <= 0 || rate < 0 || n < 1) return;
@@ -296,13 +299,16 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable e) {
                 if (updating) return;
                 updating = true;
-                String raw = normalize(e.toString()).replace(",", "");
+                String raw = normalize(e.toString()).trim();
                 String out;
                 if (decimal) {
+                    // Accept both Persian/Arabic decimal separators and keyboards that use comma.
+                    if (raw.indexOf('.') < 0 && raw.indexOf(',') >= 0) raw = raw.replace(',', '.');
+                    else raw = raw.replace(",", "");
                     int dot = raw.indexOf('.');
                     String whole = dot >= 0 ? raw.substring(0,dot) : raw;
                     String fraction = dot >= 0 ? raw.substring(dot+1).replace(".","") : "";
-                    out = groupDigits(whole) + (dot >= 0 ? "." + fraction : "");
+                    out = groupDigits(whole.replaceAll("[^0-9]","")) + (dot >= 0 ? "." + fraction.replaceAll("[^0-9]","") : "");
                 } else out = groupDigits(raw.replaceAll("[^0-9]",""));
                 out = persian(out);
                 field.setText(out);
@@ -606,7 +612,10 @@ public class MainActivity extends Activity {
     private String normalize(String s) {
         return s.replace('۰','0').replace('۱','1').replace('۲','2').replace('۳','3').replace('۴','4')
                 .replace('۵','5').replace('۶','6').replace('۷','7').replace('۸','8').replace('۹','9')
-                .replace('٫','.').replace('٬',',').replace(" ","");
+                // Also accept Arabic-Indic digits returned by some Android keyboards.
+                .replace('٠','0').replace('١','1').replace('٢','2').replace('٣','3').replace('٤','4')
+                .replace('٥','5').replace('٦','6').replace('٧','7').replace('٨','8').replace('٩','9')
+                .replace('٫','.').replace('٬',',').replace('،',',').replace(" ","");
     }
     private String money(double v) { return persian(fmt.format(Math.round(v))); }
     private EditText edit(String hint, int type) {
